@@ -1,0 +1,12 @@
+{
+  "name": "IGC to XCTSK Converter",
+  "short_name": "IGC2XCTSK",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f4f7f6",
+  "theme_color": "#2c3e50",
+  "icons": [
+    { "src": "IGC2XCTSK.png", "type": "image/png", "sizes": "192x192" },
+    { "src": "IGC2XCTSK.png", "type": "image/png", "sizes": "512x512" }
+  ]
+}

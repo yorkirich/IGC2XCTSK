@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IGC to XCTSK Converter</title>
+    
+    <meta name="theme-color" content="#2c3e50">
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="icon-192.png">
+
+    <style>
+        :root {
+            --primary: #3498db;
+            --secondary: #2c3e50;
+            --bg: #f4f7f6;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: var(--bg);
+            color: var(--secondary);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+            margin: 0;
+        }
+        .container {
+            max-width: 500px;
+            width: 100%;
+            background: white;
+            padding: 2rem;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        h1 { font-size: 1.5rem; text-align: center; margin-bottom: 1.5rem; }
+        input[type="file"] { margin-bottom: 1rem; width: 100%; }
+        button {
+            width: 100%;
+            padding: 12px;
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 6px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+        button:hover { background-color: #2980b9; }
+        pre {
+            background: #eee;
+            padding: 10px;
+            border-radius: 4px;
+            font-size: 0.8rem;
+            max-height: 200px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+            margin-top: 1rem;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>IGC to XCTSK Converter</h1>
+        <input type="file" id="fileInput" accept=".igc">
+        <button id="convertButton">Download XCTSK</button>
+        <pre id="output"></pre>
+    </div>
+
+    <script>
+        /* --- ORIGINAL CONVERSION LOGIC --- */
+        document.getElementById('fileInput').addEventListener('change', function () {
+            const fileInput = document.getElementById('fileInput');
+            const output = document.getElementById('output');
+            output.textContent = ''; 
+
+            if (!fileInput.files.length) {
+                alert("Please select an IGC file.");
+                return;
+            }
+
+            const file = fileInput.files[0];
+            const reader = new FileReader();
+
+            reader.onload = function (event) {
+                const igcContent = event.target.result;
+                const lines = igcContent.split('\n');
+                const validCRecords = [];
+                const extractedCRecords = [];
+                const coordinates = [];
+
+                lines.forEach(line => {
+                    if (line.startsWith('C') && !isExcludedSuffix(line)) {
+                        extractedCRecords.push(line); 
+                        if (isValidCRecord(line)) {
+                            const latlng = parseLatLng(line);
+                            if (latlng) {
+                                coordinates.push(`${latlng.lat}, ${latlng.lon}`);
+                                const waypoint = {
+                                    radius: 400,
+                                    waypoint: {
+                                        name: extractName(line),
+                                        lat: latlng.lat,
+                                        lon: latlng.lon,
+                                        altSmoothed: 0
+                                    }
+                                };
+                                validCRecords.push(waypoint);
+                            }
+                        }
+                    }
+                });
+
+                output.textContent += "Extracted C Records:\n" + extractedCRecords.join('\n') + '\n\n';
+                output.textContent += "Coordinates of Waypoints:\n" + coordinates.join('\n') + '\n';
+
+                document.getElementById('convertButton').waypoints = validCRecords;
+                document.getElementById('convertButton').fileName = file.name;
+            };
+            reader.readAsText(file);
+        });
+
+        document.getElementById('convertButton').addEventListener('click', function () {
+            const validCRecords = this.waypoints || [];
+            const inputFileName = this.fileName || 'task.igc';
+
+            if (validCRecords.length === 0) {
+                alert("No valid waypoints to write.");
+                return;
+            }
+
+            const xctsk = {
+                taskType: "CLASSIC",
+                version: 1,
+                turnpoints: validCRecords
+            };
+
+            downloadXCTSKFile(xctsk, inputFileName);
+        });
+
+        function isValidCRecord(line) {
+            const latHem = line.charAt(8);
+            const lonHem = line.charAt(17);
+            if (!['N', 'S'].includes(latHem) || !['E', 'W'].includes(lonHem)) return false;
+            const latNumeric = line.slice(1, 8);
+            const lonNumeric = line.slice(9, 17);
+            return !(/^0+$/.test(latNumeric) || /^0+$/.test(lonNumeric));
+        }
+
+        function parseLatLng(line) {
+            const latStr = line.slice(1, 8);
+            const latHem = line.charAt(8);
+            const lonStr = line.slice(9, 17);
+            const lonHem = line.charAt(17);
+            const lat = convertToDecimalDegrees(latStr, latHem);
+            const lon = convertToDecimalDegrees(lonStr, lonHem);
+            return (lat !== null && lon !== null) ? { lat: lat.toFixed(5), lon: lon.toFixed(5) } : null;
+        }
+
+        function convertToDecimalDegrees(coord, hemisphere) {
+            const isLongitude = coord.length === 8;
+            const degreesLength = isLongitude ? 3 : 2;
+            const degrees = parseInt(coord.slice(0, degreesLength), 10);
+            const minutes = parseFloat(coord.slice(degreesLength)) / 1000;
+            let decimalDegrees = degrees + (minutes / 60);
+            if (hemisphere === 'S' || hemisphere === 'W') decimalDegrees = -decimalDegrees;
+            return !isNaN(decimalDegrees) ? decimalDegrees : null;
+        }
+
+        function extractName(line) { return line.slice(35).trim(); }
+
+        function isExcludedSuffix(line) {
+            const excludedWords = ['TAKEOFF', 'LANDING', 'TASK'];
+            return excludedWords.some(word => line.toUpperCase().includes(word));
+        }
+
+        function downloadXCTSKFile(xctsk, inputFileName) {
+            let outputFileName = inputFileName.replace(/\.igc$/i, '.xctsk').replace(/\.json$/, '');
+            if (!outputFileName.endsWith('.xctsk')) outputFileName += '.xctsk';
+            const xctskContent = JSON.stringify(xctsk, null, 4);
+            const blob = new Blob([xctskContent], { type: "application/octet-stream" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = outputFileName;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+        }
+
+        /* --- PWA SERVICE WORKER REGISTRATION --- */
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./sw.js')
+                    .then(reg => console.log('SW Registered'))
+                    .catch(err => console.log('SW Registration Failed', err));
+            });
+        }
+    </script>
+</body>
+</html>
