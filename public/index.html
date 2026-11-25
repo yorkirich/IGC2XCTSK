@@ -28,22 +28,22 @@
             display: flex;
             flex-direction: column;
             align-items: center;
-            padding: 16px;
+            padding: 20px;
             margin: 0;
         }
         .container {
-            max-width: 520px;
+            max-width: 500px;
             width: 100%;
             background: white;
-            padding: 1.5rem;
+            padding: 2rem;
             border-radius: 12px;
             box-shadow: 0 4px 6px rgba(0,0,0,0.1);
         }
-        h1 { font-size: 1.4rem; text-align: center; margin: 0 0 1.25rem; }
+        h1 { font-size: 1.5rem; text-align: center; margin-bottom: 1.5rem; }
         h2 { font-size: 1.05rem; margin: 1.75rem 0 0.5rem; }
         p, li { line-height: 1.45; }
         .hint { color: var(--muted); font-size: 0.9rem; margin: 0.25rem 0 0.75rem; }
-        input[type="file"] { width: 100%; font-size: 1rem; }
+        input[type="file"] { margin-bottom: 1rem; width: 100%; }
         .hidden { display: none !important; }
 
         button {
@@ -123,9 +123,11 @@
             padding: 10px;
             border-radius: 4px;
             font-size: 0.8rem;
-            max-height: 220px;
-            overflow: auto;
-            white-space: pre;
+            max-height: 200px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+            margin-top: 1rem;
         }
     </style>
 </head>
@@ -134,6 +136,8 @@
     <div class="container">
         <h1>IGC to XCTSK Converter</h1>
         <input type="file" id="fileInput" accept=".igc,.IGC">
+        <button type="button" class="btn" id="convertButton">Download XCTSK</button>
+        <pre id="output"></pre>
         <div id="message" class="msg hidden"></div>
 
         <div id="results" class="hidden">
@@ -168,14 +172,6 @@
                         <li>To use it: on the Positions page tap the address bar, type <b>XC Fill</b> and tap the bookmark (the one with the star).</li>
                     </ol>
                 </div>
-            </details>
-
-            <h2>XCTrack task</h2>
-            <button type="button" class="btn" id="convertButton">Download XCTSK</button>
-
-            <details>
-                <summary>C records in this file</summary>
-                <pre id="output"></pre>
             </details>
         </div>
     </div>
@@ -412,12 +408,18 @@
         document.getElementById('fileInput').addEventListener('change', function () {
             showMessage('');
             document.getElementById('results').classList.add('hidden');
+            const output = document.getElementById('output');
+            output.textContent = '';
+            state.points = [];
             if (!this.files.length) return;
 
             const file = this.files[0];
             const reader = new FileReader();
             reader.onload = event => {
                 const { records, points } = parseIgc(event.target.result);
+                output.textContent =
+                    'Extracted C Records:\n' + records.join('\n') + '\n\n' +
+                    'Coordinates of Waypoints:\n' + points.map(p => `${fmt(p.lat)}, ${fmt(p.lon)}`).join('\n') + '\n';
                 if (points.length === 0) {
                     showMessage(records.length
                         ? 'This file has C records but no declared waypoints with coordinates.'
@@ -429,7 +431,6 @@
                 state.detected = detectType(points);
                 state.type = state.detected;
 
-                document.getElementById('output').textContent = records.join('\n');
                 document.getElementById('results').classList.remove('hidden');
                 render();
             };
