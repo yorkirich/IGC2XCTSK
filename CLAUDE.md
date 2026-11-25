@@ -53,7 +53,7 @@ State between the two steps is stashed as ad-hoc properties (`waypoints`, `fileN
 - C-record name formats seen in the samples: `TAKEOFF <site>`, `START <name>`, `TURN <name>`, `FINISH <name>` (XCTrack, often `?` as the name), `STARTAREA`/`TURNAREA`/`FINISHAREA <name>` (Flymaster), and bare `WPT n` (Naviter). The C header line ends in `TASK` for Flymaster, which is one reason `TASK` is in the exclusion list.
 - The `TAKEOFF`/`LANDING`/`TASK` exclusion is a substring match on the whole line, so a real turnpoint whose name contains one of those words would be dropped too. This is a small, accepted risk; it works in practice.
 - `index.html` references `icon-192.png` for `apple-touch-icon`, which does not exist (the icon is `IGC2XCTSK.png`).
-- `sw.js` is cache-first with a fixed cache name (`igc-v1`) and no `activate` cleanup, so installed users keep the old `index.html` until `cacheName` is changed. **Bump `cacheName` whenever `index.html` changes.**
+- **Service worker (`sw.js`):** the cache name is `igc-__BUILD__`. Both deploy workflows replace `__BUILD__` with the short commit SHA, so every deploy gets a fresh cache automatically and there's no need to bump it by hand. Don't remove the placeholder. Pages load network-first (cached copy used offline); other files load cache-first. On activate, old caches are deleted.
 
 ## XC League "Positions" form (where the coordinates get pasted)
 
@@ -86,7 +86,7 @@ Firebase Hosting, project `igc-to-xctsk-converter`. The GitHub repo is https://g
 - These use the repo secret `FIREBASE_SERVICE_ACCOUNT_IGC_TO_XCTSK_CONVERTER`, created by `firebase init hosting:github`.
 - A manual `firebase deploy --only hosting` still works, but isn't normally needed.
 
-Pushing to `main` is therefore a production deploy. Confirm with the user before pushing, and use a PR when a change should be tried on a phone first. Bump `cacheName` in `sw.js` in every release that changes `public/`.
+Pushing to `main` is therefore a production deploy. Confirm with the user before pushing, and use a PR when a change should be tried on a phone first. The service worker cache name is stamped automatically during deploy (see Known quirks).
 
 ## Conventions
 
