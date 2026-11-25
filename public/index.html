@@ -4,17 +4,23 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>IGC to XCTSK Converter</title>
-    
+
     <meta name="theme-color" content="#2c3e50">
     <link rel="manifest" href="manifest.json">
-    <link rel="apple-touch-icon" href="icon-192.png">
+    <link rel="apple-touch-icon" href="IGC2XCTSK.png">
 
     <style>
         :root {
             --primary: #3498db;
+            --primary-dark: #2980b9;
             --secondary: #2c3e50;
             --bg: #f4f7f6;
+            --muted: #6b7b8c;
+            --ok: #27ae60;
+            --warn-bg: #fff6e0;
+            --warn-border: #f0c36d;
         }
+        * { box-sizing: border-box; }
         body {
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
             background-color: var(--bg);
@@ -22,41 +28,104 @@
             display: flex;
             flex-direction: column;
             align-items: center;
-            padding: 20px;
+            padding: 16px;
             margin: 0;
         }
         .container {
-            max-width: 500px;
+            max-width: 520px;
             width: 100%;
             background: white;
-            padding: 2rem;
+            padding: 1.5rem;
             border-radius: 12px;
             box-shadow: 0 4px 6px rgba(0,0,0,0.1);
         }
-        h1 { font-size: 1.5rem; text-align: center; margin-bottom: 1.5rem; }
-        input[type="file"] { margin-bottom: 1rem; width: 100%; }
+        h1 { font-size: 1.4rem; text-align: center; margin: 0 0 1.25rem; }
+        h2 { font-size: 1.05rem; margin: 1.75rem 0 0.5rem; }
+        p, li { line-height: 1.45; }
+        .hint { color: var(--muted); font-size: 0.9rem; margin: 0.25rem 0 0.75rem; }
+        input[type="file"] { width: 100%; font-size: 1rem; }
+        .hidden { display: none !important; }
+
         button {
+            font: inherit;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+        .btn {
             width: 100%;
             padding: 12px;
             background-color: var(--primary);
             color: white;
-            border: none;
-            border-radius: 6px;
             font-weight: bold;
-            cursor: pointer;
-            transition: background 0.3s;
+            transition: background 0.2s;
         }
-        button:hover { background-color: #2980b9; }
+        .btn:hover { background-color: var(--primary-dark); }
+        .btn.secondary { background: #e8eef3; color: var(--secondary); }
+        .btn.secondary:hover { background: #dbe4ec; }
+
+        /* Flight type selector */
+        .types { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 0.5rem; }
+        .types button {
+            padding: 10px 4px;
+            background: #e8eef3;
+            color: var(--secondary);
+            font-size: 0.85rem;
+            line-height: 1.2;
+        }
+        .types button[aria-pressed="true"] { background: var(--secondary); color: white; font-weight: bold; }
+        .detected { font-size: 0.85rem; color: var(--muted); margin-bottom: 0.75rem; }
+
+        /* Coordinate rows, laid out like the XC League Positions form */
+        .row { margin-bottom: 10px; }
+        .row-label { font-weight: bold; font-size: 0.9rem; margin-bottom: 4px; }
+        .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .copy {
+            padding: 10px 8px;
+            background: #f0f5fa;
+            border: 1px solid #c9d8e6;
+            color: var(--secondary);
+            text-align: left;
+        }
+        .copy:hover { border-color: var(--primary); }
+        .copy .what { display: block; font-size: 0.7rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+        .copy .val { font-family: ui-monospace, Consolas, monospace; font-size: 1.05rem; }
+        .copy.copied { background: #e6f6ec; border-color: var(--ok); }
+        .copy.copied .what::after { content: " \2713 copied"; color: var(--ok); text-transform: none; }
+        .copy:disabled { opacity: 0.45; cursor: default; }
+
+        .warn {
+            background: var(--warn-bg);
+            border: 1px solid var(--warn-border);
+            border-radius: 6px;
+            padding: 8px 10px;
+            font-size: 0.9rem;
+            margin: 0.5rem 0;
+        }
+        .msg { padding: 10px; border-radius: 6px; background: #fdecea; margin-top: 1rem; }
+
+        details { margin-top: 1rem; border-top: 1px solid #e3e9ee; padding-top: 0.75rem; }
+        summary { cursor: pointer; font-weight: bold; }
+        details ol { padding-left: 1.25rem; }
+        .bookmarklet {
+            display: inline-block;
+            padding: 8px 14px;
+            background: var(--secondary);
+            color: white;
+            border-radius: 6px;
+            text-decoration: none;
+            font-weight: bold;
+            cursor: move;
+        }
+        .stack > * + * { margin-top: 8px; }
         pre {
             background: #eee;
             padding: 10px;
             border-radius: 4px;
             font-size: 0.8rem;
-            max-height: 200px;
-            overflow-y: auto;
-            white-space: pre-wrap;
-            word-wrap: break-word;
-            margin-top: 1rem;
+            max-height: 220px;
+            overflow: auto;
+            white-space: pre;
         }
     </style>
 </head>
@@ -64,123 +133,338 @@
 
     <div class="container">
         <h1>IGC to XCTSK Converter</h1>
-        <input type="file" id="fileInput" accept=".igc">
-        <button id="convertButton">Download XCTSK</button>
-        <pre id="output"></pre>
+        <input type="file" id="fileInput" accept=".igc,.IGC">
+        <div id="message" class="msg hidden"></div>
+
+        <div id="results" class="hidden">
+
+            <h2>XC League coordinates</h2>
+            <p class="hint">Pick the flight type you are claiming, then tap each value and paste it into the matching box on the XC League <b>Positions</b> page.</p>
+            <div class="types" id="types" role="group" aria-label="Flight type">
+                <button type="button" data-type="goal">Goal</button>
+                <button type="button" data-type="oar">Out &amp; Return</button>
+                <button type="button" data-type="triangle">Triangle</button>
+                <button type="button" data-type="turnpoint">Turnpoint</button>
+            </div>
+            <div class="detected" id="detected"></div>
+            <div id="warnings"></div>
+            <div id="rows"></div>
+
+            <details id="fillAll">
+                <summary>Fill all boxes at once (bookmarklet)</summary>
+                <div class="stack">
+                    <p class="hint">Copy everything in one go, then run the <b>XC Fill</b> bookmarklet on the XC League Positions page and paste when it asks.</p>
+                    <button type="button" class="btn" id="copyAll">Copy all coordinates</button>
+
+                    <p><b>One-time setup</b></p>
+                    <p><b>Computer:</b> drag this button to your bookmarks bar:
+                        <a class="bookmarklet" id="bookmarkletLink" href="#">XC Fill</a>
+                    </p>
+                    <p><b>Android (Chrome):</b></p>
+                    <ol>
+                        <li>Tap <button type="button" class="btn secondary" id="copyBookmarklet" style="width:auto;padding:4px 10px">Copy bookmarklet code</button></li>
+                        <li>Bookmark any page (&#9734; in the menu), then edit that bookmark.</li>
+                        <li>Name it <b>XC Fill</b> and replace the URL with the copied code.</li>
+                        <li>To use it: on the Positions page tap the address bar, type <b>XC Fill</b> and tap the bookmark (the one with the star).</li>
+                    </ol>
+                </div>
+            </details>
+
+            <h2>XCTrack task</h2>
+            <button type="button" class="btn" id="convertButton">Download XCTSK</button>
+
+            <details>
+                <summary>C records in this file</summary>
+                <pre id="output"></pre>
+            </details>
+        </div>
     </div>
 
     <script>
-        /* --- ORIGINAL CONVERSION LOGIC --- */
-        document.getElementById('fileInput').addEventListener('change', function () {
-            const fileInput = document.getElementById('fileInput');
-            const output = document.getElementById('output');
-            output.textContent = ''; 
+        /* ---------- IGC parsing ---------- */
 
-            if (!fileInput.files.length) {
-                alert("Please select an IGC file.");
-                return;
+        // C record: C DDMMmmm N DDDMMmmm E <text>.
+        // Flymaster adds 26 digits of cylinder/time data between the coordinates and the text.
+        const C_RECORD = /^C(\d{2})(\d{5})([NS])(\d{3})(\d{5})([EW])(.*)$/;
+
+        function parseIgc(text) {
+            const records = [];
+            const points = [];
+            text.split(/\r?\n/).forEach(raw => {
+                const line = raw.trim();
+                if (!line.startsWith('C')) return;
+                records.push(line);
+
+                // Header line (date/time/task no.) has digits where N/S and E/W should be, so it won't match.
+                const m = C_RECORD.exec(line);
+                if (!m) return;
+                // All-zero coordinates are placeholders (take-off / landing not set).
+                if (/^0+$/.test(m[1] + m[2]) || /^0+$/.test(m[4] + m[5])) return;
+
+                const label = m[7].replace(/^\d{20,}/, '').trim();
+                if (/^(TAKEOFF|LANDING)\b/i.test(label)) return;
+
+                let lat = parseInt(m[1], 10) + parseInt(m[2], 10) / 1000 / 60;
+                let lon = parseInt(m[4], 10) + parseInt(m[5], 10) / 1000 / 60;
+                if (m[3] === 'S') lat = -lat;
+                if (m[6] === 'W') lon = -lon;
+
+                points.push({ label, lat: Number(lat.toFixed(5)), lon: Number(lon.toFixed(5)) });
+            });
+            return { records, points };
+        }
+
+        function fmt(n) { return n.toFixed(5); }
+
+        function distanceMetres(a, b) {
+            const R = 6371000, rad = Math.PI / 180;
+            const dLat = (b.lat - a.lat) * rad, dLon = (b.lon - a.lon) * rad;
+            const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLon / 2) ** 2;
+            return 2 * R * Math.asin(Math.sqrt(h));
+        }
+
+        /* ---------- XC League form mapping ---------- */
+
+        // Box names on the XC League Positions page are <prefix>LatDdd / <prefix>LonDdd.
+        const FORMS = {
+            goal: {
+                label: 'Goal',
+                rows: p => [['st', 'Start', p[0]], ['fn', 'Finish', last(p)]]
+            },
+            oar: {
+                label: 'Out & Return',
+                rows: p => [['st', 'Start/Finish', p[0]], ['tp1', 'Turnpoint 1', p[1]]]
+            },
+            triangle: {
+                label: 'Triangle',
+                rows: p => [['st', 'Start/Finish', p[0]], ['tp1', 'Turnpoint 1', p[1]], ['tp2', 'Turnpoint 2', p[2]]]
+            },
+            turnpoint: {
+                label: 'Turnpoint',
+                rows: p => {
+                    const mid = p.slice(1, -1);
+                    return [
+                        ['st', 'Start', p[0]],
+                        ['tp1', 'Turnpoint 1', mid[0]],
+                        ['tp2', 'Turnpoint 2', mid[1]],
+                        ['tp3', 'Turnpoint 3', mid[2]],
+                        ['fn', 'Finish', last(p)]
+                    ];
+                }
             }
+        };
 
-            const file = fileInput.files[0];
-            const reader = new FileReader();
+        function last(p) { return p.length > 1 ? p[p.length - 1] : undefined; }
 
-            reader.onload = function (event) {
-                const igcContent = event.target.result;
-                const lines = igcContent.split('\n');
-                const validCRecords = [];
-                const extractedCRecords = [];
-                const coordinates = [];
+        function isClosed(p) { return p.length > 2 && distanceMetres(p[0], last(p)) < 100; }
 
-                lines.forEach(line => {
-                    if (line.startsWith('C') && !isExcludedSuffix(line)) {
-                        extractedCRecords.push(line); 
-                        if (isValidCRecord(line)) {
-                            const latlng = parseLatLng(line);
-                            if (latlng) {
-                                coordinates.push(`${latlng.lat}, ${latlng.lon}`);
-                                const waypoint = {
-                                    radius: 400,
-                                    waypoint: {
-                                        name: extractName(line),
-                                        lat: latlng.lat,
-                                        lon: latlng.lon,
-                                        altSmoothed: 0
-                                    }
-                                };
-                                validCRecords.push(waypoint);
-                            }
-                        }
+        function detectType(p) {
+            if (p.length === 2) return 'goal';
+            if (isClosed(p) && p.length === 3) return 'oar';
+            if (isClosed(p) && p.length === 4) return 'triangle';
+            return 'turnpoint';
+        }
+
+        function warningsFor(type, p) {
+            const w = [];
+            const n = p.length;
+            if ((type === 'oar' || type === 'triangle') && n > 2 && !isClosed(p)) {
+                w.push('The declared start and finish are different points. The Start/Finish box uses the start.');
+            }
+            const expected = { goal: 2, oar: 3, triangle: 4 }[type];
+            if (expected && n !== expected) {
+                w.push(`This declaration has ${n} points; a ${FORMS[type].label} declaration normally has ${expected}.`);
+            }
+            if (type === 'turnpoint' && n - 2 > 3) {
+                w.push(`This declaration has ${n - 2} turnpoints. The XC League form only takes 3, so only the first 3 are shown.`);
+            }
+            return w;
+        }
+
+        /* ---------- Clipboard ---------- */
+
+        async function copyText(text) {
+            try {
+                await navigator.clipboard.writeText(text);
+                return true;
+            } catch (e) {
+                const ta = document.createElement('textarea');
+                ta.value = text;
+                ta.setAttribute('readonly', '');
+                ta.style.position = 'fixed';
+                ta.style.opacity = '0';
+                document.body.appendChild(ta);
+                ta.select();
+                const ok = document.execCommand('copy');
+                document.body.removeChild(ta);
+                return ok;
+            }
+        }
+
+        function flashCopied(el) {
+            document.querySelectorAll('.copied').forEach(c => c.classList.remove('copied'));
+            el.classList.add('copied');
+        }
+
+        /* ---------- Bookmarklet ---------- */
+
+        // Runs on the XC League Positions page. Accepts "st:lat,lon;tp1:lat,lon;..." and fills
+        // the boxes named <key>LatDdd / <key>LonDdd. Avoid % and # in this code (bookmark URLs).
+        const BOOKMARKLET = "(function(){" +
+            "if(location.hostname.indexOf('xcleague')<0&&!confirm('This is not the XC League site. Fill anyway?'))return;" +
+            "var t=prompt('Paste the coordinates copied from IGC2XCTSK');if(!t)return;" +
+            "var n=0,miss=[];" +
+            "t.split(';').forEach(function(part){var a=part.split(':');if(a.length<2)return;" +
+            "var k=a[0].trim(),c=a[1].split(',');" +
+            "['Lat','Lon'].forEach(function(s,i){var e=document.querySelector('input[name=\"'+k+s+'Ddd\"]');" +
+            "if(e&&c[i]!==undefined){e.value=c[i].trim();e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));n++}" +
+            "else miss.push(k+s)})});" +
+            "alert('Filled '+n+' boxes.'+(miss.length?' Not on this page: '+miss.join(', '):''))" +
+            "})();";
+        const BOOKMARKLET_URL = 'javascript:' + BOOKMARKLET;
+
+        const bookmarkletLink = document.getElementById('bookmarkletLink');
+        bookmarkletLink.href = BOOKMARKLET_URL;
+        bookmarkletLink.addEventListener('click', e => {
+            e.preventDefault();
+            alert('Drag this button to your bookmarks bar, then use it on the XC League Positions page.');
+        });
+        document.getElementById('copyBookmarklet').addEventListener('click', async function () {
+            if (await copyText(BOOKMARKLET_URL)) this.textContent = 'Copied ✓';
+        });
+
+        /* ---------- UI ---------- */
+
+        const state = { points: [], fileName: 'task.igc', type: 'goal', detected: 'goal' };
+
+        function currentRows() {
+            return FORMS[state.type].rows(state.points);
+        }
+
+        function render() {
+            document.querySelectorAll('#types button').forEach(b => {
+                b.setAttribute('aria-pressed', String(b.dataset.type === state.type));
+            });
+            document.getElementById('detected').textContent =
+                `Detected from the declaration: ${FORMS[state.detected].label} (${state.points.length} points)`;
+
+            const warnings = document.getElementById('warnings');
+            warnings.innerHTML = '';
+            warningsFor(state.type, state.points).forEach(text => {
+                const div = document.createElement('div');
+                div.className = 'warn';
+                div.textContent = text;
+                warnings.appendChild(div);
+            });
+
+            const rows = document.getElementById('rows');
+            rows.innerHTML = '';
+            currentRows().forEach(([, label, pt]) => {
+                const row = document.createElement('div');
+                row.className = 'row';
+                const title = document.createElement('div');
+                title.className = 'row-label';
+                title.textContent = label;
+                const pair = document.createElement('div');
+                pair.className = 'pair';
+                [['Lat', pt && fmt(pt.lat)], ['Lon', pt && fmt(pt.lon)]].forEach(([what, val]) => {
+                    const b = document.createElement('button');
+                    b.type = 'button';
+                    b.className = 'copy';
+                    b.innerHTML = `<span class="what">${what}</span><span class="val"></span>`;
+                    b.querySelector('.val').textContent = val || '—';
+                    if (val) {
+                        b.addEventListener('click', async () => { if (await copyText(val)) flashCopied(b); });
+                    } else {
+                        b.disabled = true;
                     }
+                    pair.appendChild(b);
                 });
+                row.append(title, pair);
+                rows.appendChild(row);
+            });
 
-                output.textContent += "Extracted C Records:\n" + extractedCRecords.join('\n') + '\n\n';
-                output.textContent += "Coordinates of Waypoints:\n" + coordinates.join('\n') + '\n';
+            const copyAll = document.getElementById('copyAll');
+            copyAll.textContent = 'Copy all coordinates';
+        }
 
-                document.getElementById('convertButton').waypoints = validCRecords;
-                document.getElementById('convertButton').fileName = file.name;
+        document.getElementById('types').addEventListener('click', e => {
+            const b = e.target.closest('button[data-type]');
+            if (!b) return;
+            state.type = b.dataset.type;
+            render();
+        });
+
+        document.getElementById('copyAll').addEventListener('click', async function () {
+            const text = currentRows()
+                .filter(([, , pt]) => pt)
+                .map(([key, , pt]) => `${key}:${fmt(pt.lat)},${fmt(pt.lon)}`)
+                .join(';');
+            if (await copyText(text)) this.textContent = 'Copied ✓ Now run XC Fill on the Positions page';
+        });
+
+        function showMessage(text) {
+            const m = document.getElementById('message');
+            m.textContent = text;
+            m.classList.toggle('hidden', !text);
+        }
+
+        document.getElementById('fileInput').addEventListener('change', function () {
+            showMessage('');
+            document.getElementById('results').classList.add('hidden');
+            if (!this.files.length) return;
+
+            const file = this.files[0];
+            const reader = new FileReader();
+            reader.onload = event => {
+                const { records, points } = parseIgc(event.target.result);
+                if (points.length === 0) {
+                    showMessage(records.length
+                        ? 'This file has C records but no declared waypoints with coordinates.'
+                        : 'No task declaration (C records) found in this file.');
+                    return;
+                }
+                state.points = points;
+                state.fileName = file.name;
+                state.detected = detectType(points);
+                state.type = state.detected;
+
+                document.getElementById('output').textContent = records.join('\n');
+                document.getElementById('results').classList.remove('hidden');
+                render();
             };
             reader.readAsText(file);
         });
 
-        document.getElementById('convertButton').addEventListener('click', function () {
-            const validCRecords = this.waypoints || [];
-            const inputFileName = this.fileName || 'task.igc';
+        /* ---------- XCTSK export ---------- */
 
-            if (validCRecords.length === 0) {
-                alert("No valid waypoints to write.");
+        function waypointName(p, i, n) {
+            const name = p.label.replace(/^(START|TURN|FINISH)(AREA)?\b\s*/i, '').trim();
+            if (name && name !== '?') return name;
+            return i === 0 ? 'Start' : i === n - 1 ? 'Finish' : `TP${i}`;
+        }
+
+        document.getElementById('convertButton').addEventListener('click', function () {
+            const pts = state.points;
+            if (pts.length === 0) {
+                alert('No valid waypoints to write.');
                 return;
             }
-
             const xctsk = {
-                taskType: "CLASSIC",
+                taskType: 'CLASSIC',
                 version: 1,
-                turnpoints: validCRecords
+                turnpoints: pts.map((p, i) => ({
+                    radius: 400,
+                    waypoint: { name: waypointName(p, i, pts.length), lat: p.lat, lon: p.lon, altSmoothed: 0 }
+                }))
             };
-
-            downloadXCTSKFile(xctsk, inputFileName);
+            downloadXCTSKFile(xctsk, state.fileName);
         });
 
-        function isValidCRecord(line) {
-            const latHem = line.charAt(8);
-            const lonHem = line.charAt(17);
-            if (!['N', 'S'].includes(latHem) || !['E', 'W'].includes(lonHem)) return false;
-            const latNumeric = line.slice(1, 8);
-            const lonNumeric = line.slice(9, 17);
-            return !(/^0+$/.test(latNumeric) || /^0+$/.test(lonNumeric));
-        }
-
-        function parseLatLng(line) {
-            const latStr = line.slice(1, 8);
-            const latHem = line.charAt(8);
-            const lonStr = line.slice(9, 17);
-            const lonHem = line.charAt(17);
-            const lat = convertToDecimalDegrees(latStr, latHem);
-            const lon = convertToDecimalDegrees(lonStr, lonHem);
-            return (lat !== null && lon !== null) ? { lat: lat.toFixed(5), lon: lon.toFixed(5) } : null;
-        }
-
-        function convertToDecimalDegrees(coord, hemisphere) {
-            const isLongitude = coord.length === 8;
-            const degreesLength = isLongitude ? 3 : 2;
-            const degrees = parseInt(coord.slice(0, degreesLength), 10);
-            const minutes = parseFloat(coord.slice(degreesLength)) / 1000;
-            let decimalDegrees = degrees + (minutes / 60);
-            if (hemisphere === 'S' || hemisphere === 'W') decimalDegrees = -decimalDegrees;
-            return !isNaN(decimalDegrees) ? decimalDegrees : null;
-        }
-
-        function extractName(line) { return line.slice(35).trim(); }
-
-        function isExcludedSuffix(line) {
-            const excludedWords = ['TAKEOFF', 'LANDING', 'TASK'];
-            return excludedWords.some(word => line.toUpperCase().includes(word));
-        }
-
         function downloadXCTSKFile(xctsk, inputFileName) {
-            let outputFileName = inputFileName.replace(/\.igc$/i, '.xctsk').replace(/\.json$/, '');
+            let outputFileName = inputFileName.replace(/\.igc$/i, '.xctsk');
             if (!outputFileName.endsWith('.xctsk')) outputFileName += '.xctsk';
-            const xctskContent = JSON.stringify(xctsk, null, 4);
-            const blob = new Blob([xctskContent], { type: "application/octet-stream" });
+            const blob = new Blob([JSON.stringify(xctsk, null, 4)], { type: 'application/octet-stream' });
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
@@ -188,14 +472,14 @@
             document.body.appendChild(a);
             a.click();
             document.body.removeChild(a);
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
         }
 
-        /* --- PWA SERVICE WORKER REGISTRATION --- */
+        /* ---------- PWA service worker ---------- */
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {
                 navigator.serviceWorker.register('./sw.js')
-                    .then(reg => console.log('SW Registered'))
-                    .catch(err => console.log('SW Registration Failed', err));
+                    .catch(err => console.log('SW registration failed', err));
             });
         }
     </script>

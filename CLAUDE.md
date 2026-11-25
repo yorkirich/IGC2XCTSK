@@ -31,28 +31,36 @@ developer docs/      # Local reference material, git-ignored (see XC League form
 
 ## How the conversion works (`public/index.html`)
 
-1. User picks a `.igc` file; on `change` it is read with `FileReader` as text and split into lines.
-2. Every line starting with `C` (IGC task declaration records) is considered, except lines containing `TAKEOFF`, `LANDING` or `TASK` anywhere (case-insensitive) — see `isExcludedSuffix`.
-3. `isValidCRecord` keeps only lines with `N`/`S` at index 8 and `E`/`W` at index 17, and non-zero coordinates. This also drops the C header line (date/time/task number), since it has digits at those positions.
-4. `parseLatLng` / `convertToDecimalDegrees` decode `DDMMmmm` (lat) and `DDDMMmmm` (lon) into decimal degrees, formatted with `toFixed(5)`.
-5. `extractName` takes `line.slice(35).trim()` as the waypoint name.
-6. Each waypoint becomes `{ radius: 400, waypoint: { name, lat, lon, altSmoothed: 0 } }`.
-7. Extracted C records and coordinates are echoed into the `<pre id="output">` for the user to check.
-8. Clicking **Download XCTSK** builds `{ taskType: "CLASSIC", version: 1, turnpoints: [...] }` and downloads it as `<input name>.xctsk` (pretty-printed JSON).
+1. The user picks a `.igc` file. `parseIgc` reads every `C` line with the `C_RECORD` regex (`C DDMMmmm N|S DDDMMmmm E|W <text>`).
+   - The header line (date/time/task no.) doesn't match the regex, because it has digits where N/S and E/W should be.
+   - Records with all-zero coordinates (placeholder take-off/landing) are skipped.
+   - Records whose text starts with `TAKEOFF` or `LANDING` are skipped.
+   - Flymaster's 26 extra digits before the text are stripped.
+   - What remains is the declared points in order (start, turnpoints, finish), as `{ label, lat, lon }` with lat/lon rounded to 5 dp.
+2. `detectType` picks the XC League flight type from the points:
+   - 2 points → Goal.
+   - Start ≈ finish (within 100 m): 3 points → Out & Return, 4 → Triangle.
+   - Anything else → Turnpoint.
+   The user can override it with the four type buttons. `FORMS` maps each type to the XC League form rows, and `warningsFor` flags mismatches.
+3. **Phone use:** each Lat/Lon value is a button that copies that value.
+4. **Desktop (or Android with some setup):** **Copy all** copies `st:lat,lon;tp1:lat,lon;…`. The `BOOKMARKLET` (the "XC Fill" bookmark), run on the XC League Positions page, asks for that text and fills boxes `<key>LatDdd` / `<key>LonDdd`. It reports how many boxes it filled and any it couldn't find, and asks for confirmation if the site isn't xcleague.com. Keep `%` and `#` out of the bookmarklet code, because they break as bookmark URLs.
+5. **Download XCTSK** writes `{ taskType: "CLASSIC", version: 1, turnpoints: [{ radius: 400, waypoint: { name, lat, lon, altSmoothed: 0 } }] }`.
+   - lat/lon are numbers.
+   - `waypointName` strips `START`/`TURN`/`FINISH`(`AREA`) prefixes. If nothing useful is left (blank or `?`), it falls back to Start / TP*n* / Finish.
 
-State between the two steps is stashed as ad-hoc properties (`waypoints`, `fileName`) on the button element.
+State is held in the `state` object (`points`, `fileName`, `type`, `detected`).
+
+**Testing:** scripts in the session scratchpad ran `parseIgc`/`detectType` over all the sample IGCs and drove the page and bookmarklet in headless Edge (playwright-core) against the saved Positions pages. To repeat this, set it up again in a scratchpad. Don't add Node tooling to the repo.
 
 ## Known quirks / things to be aware of
 
-- `lat`/`lon` are written as **strings** (result of `toFixed`), not numbers.
-- All turnpoints get a fixed 400 m radius; no `type` (`TAKEOFF`/`SSS`/`ESS`), no `sss`/`goal` blocks, no altitudes.
-- **Names are effectively broken.** `extractName` reads from column 35, but the C-record text starts at column 18. Checked against the sample files:
-  - XCTrack / Naviter / FlySkyHy records (`C5421744N00228346WSTART WPT 1`) are shorter than 35 chars, so every name comes out **empty**.
-  - Flymaster (`XFH`) records put 26 extra digits (cylinder/time data) after the coordinates, so names come out as garbage such as `000360000STARTAREA WPT 1`.
-  - XCTrack still accepts the file, so this has gone unnoticed.
-- C-record name formats seen in the samples: `TAKEOFF <site>`, `START <name>`, `TURN <name>`, `FINISH <name>` (XCTrack, often `?` as the name), `STARTAREA`/`TURNAREA`/`FINISHAREA <name>` (Flymaster), and bare `WPT n` (Naviter). The C header line ends in `TASK` for Flymaster, which is one reason `TASK` is in the exclusion list.
-- The `TAKEOFF`/`LANDING`/`TASK` exclusion is a substring match on the whole line, so a real turnpoint whose name contains one of those words would be dropped too. This is a small, accepted risk; it works in practice.
-- `index.html` references `icon-192.png` for `apple-touch-icon`, which does not exist (the icon is `IGC2XCTSK.png`).
+- All turnpoints get a fixed 400 m radius; no `type` (`TAKEOFF`/`SSS`/`ESS`), no `sss`/`goal` blocks, no altitudes. This works in XCTrack and isn't needed.
+- C-record name formats seen in the samples:
+  - XCTrack: `TAKEOFF <site>`, `START <name>`, `TURN <name>`, `FINISH <name>`, often with `?` as the name.
+  - Flymaster: `STARTAREA`/`TURNAREA`/`FINISHAREA <name>`, after 26 digits of cylinder/time data.
+  - Naviter: bare `WPT n`.
+- Before Nov 2026 the app read names from column 35, which gave empty or garbled names. It also dropped any line containing TAKEOFF/LANDING/TASK anywhere; it now only drops lines whose name starts with TAKEOFF or LANDING.
+- The XC League Turnpoint form takes at most 3 turnpoints. Competition tasks with more get a warning, and only the first 3 are shown.
 - **Service worker (`sw.js`):** the cache name is `igc-__BUILD__`. Both deploy workflows replace `__BUILD__` with the short commit SHA, so every deploy gets a fresh cache automatically and there's no need to bump it by hand. Don't remove the placeholder. Pages load network-first (cached copy used offline); other files load cache-first. On activate, old caches are deleted.
 
 ## XC League "Positions" form (where the coordinates get pasted)
