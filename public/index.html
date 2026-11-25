@@ -64,16 +64,6 @@
         .btn.secondary { background: #e8eef3; color: var(--secondary); }
         .btn.secondary:hover { background: #dbe4ec; }
 
-        /* Flight type selector */
-        .types { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 0.5rem; }
-        .types button {
-            padding: 10px 4px;
-            background: #e8eef3;
-            color: var(--secondary);
-            font-size: 0.85rem;
-            line-height: 1.2;
-        }
-        .types button[aria-pressed="true"] { background: var(--secondary); color: white; font-weight: bold; }
         .detected { font-size: 0.85rem; color: var(--muted); margin-bottom: 0.75rem; }
 
         /* Coordinate rows, laid out like the XC League Positions form */
@@ -156,16 +146,8 @@
             <h2>Task check</h2>
             <div id="taskResult" class="verdict"></div>
             <div id="taskPoints"></div>
-            <p class="hint">Each declared point must have a track point within 400 m, in the declared order. Times are UTC, from the IGC file.</p>
 
             <h2>XC League coordinates</h2>
-            <p class="hint">Pick the flight type you are claiming, then tap each value and paste it into the matching box on the XC League <b>Positions</b> page.</p>
-            <div class="types" id="types" role="group" aria-label="Flight type">
-                <button type="button" data-type="goal">Goal</button>
-                <button type="button" data-type="oar">Out &amp; Return</button>
-                <button type="button" data-type="triangle">Triangle</button>
-                <button type="button" data-type="turnpoint">Turnpoint</button>
-            </div>
             <div class="detected" id="detected"></div>
             <div id="warnings"></div>
             <div id="rows"></div>
@@ -402,9 +384,6 @@
         }
 
         function render() {
-            document.querySelectorAll('#types button').forEach(b => {
-                b.setAttribute('aria-pressed', String(b.dataset.type === state.type));
-            });
             document.getElementById('detected').textContent =
                 `Detected from the declaration: ${FORMS[state.detected].label} (${state.points.length} points)`;
 
@@ -447,13 +426,6 @@
             const copyAll = document.getElementById('copyAll');
             copyAll.textContent = 'Copy all coordinates';
         }
-
-        document.getElementById('types').addEventListener('click', e => {
-            const b = e.target.closest('button[data-type]');
-            if (!b) return;
-            state.type = b.dataset.type;
-            render();
-        });
 
         document.getElementById('copyAll').addEventListener('click', async function () {
             const text = currentRows()

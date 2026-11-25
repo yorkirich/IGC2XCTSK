@@ -41,7 +41,7 @@ developer docs/      # Local reference material, git-ignored (see XC League form
    - 2 points → Goal.
    - Start ≈ finish (within 100 m): 3 points → Out & Return, 4 → Triangle.
    - Anything else → Turnpoint.
-   The user can override it with the four type buttons. `FORMS` maps each type to the XC League form rows, and `warningsFor` flags mismatches.
+   There's no manual override: the user asked for the type buttons to be removed, so the detected type is always used. `FORMS` maps each type to the XC League form rows, and `warningsFor` flags mismatches.
 3. **Phone use:** each Lat/Lon value is a button that copies that value.
 4. **Desktop (or Android with some setup):** **Copy all** copies `st:lat,lon;tp1:lat,lon;…`. The `BOOKMARKLET` (the "XC Fill" bookmark), run on the XC League Positions page, asks for that text and fills boxes `<key>LatDdd` / `<key>LonDdd`. It reports how many boxes it filled and any it couldn't find, and asks for confirmation if the site isn't xcleague.com. Keep `%` and `#` out of the bookmarklet code, because they break as bookmark URLs.
 5. **Download XCTSK** writes `{ taskType: "CLASSIC", version: 1, turnpoints: [{ radius: 400, waypoint: { name, lat, lon, altSmoothed: 0 } }] }`.
