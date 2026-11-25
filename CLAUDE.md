@@ -25,9 +25,9 @@ public/              # Deployed web root (Firebase Hosting "public" dir)
 firebase.json        # Hosting config: serves public/, SPA rewrite ** -> /index.html
 .firebaserc          # Firebase project: igc-to-xctsk-converter
 .firebase/           # Firebase CLI deploy cache (generated, don't edit)
+.github/workflows/   # Firebase Hosting deploy workflows (see Deploying)
+developer docs/      # Local reference material, git-ignored (see XC League form)
 ```
-
-This folder is not a git repository. See History above for the related GitHub repo.
 
 ## How the conversion works (`public/index.html`)
 
@@ -55,6 +55,19 @@ State between the two steps is stashed as ad-hoc properties (`waypoints`, `fileN
 - `index.html` references `icon-192.png` for `apple-touch-icon`, which does not exist (the icon is `IGC2XCTSK.png`).
 - `sw.js` is cache-first with a fixed cache name (`igc-v1`) and no `activate` cleanup, so installed users keep the old `index.html` until `cacheName` is changed. **Bump `cacheName` whenever `index.html` changes.**
 
+## XC League "Positions" form (where the coordinates get pasted)
+
+Saved copies of the XC League flight-entry Positions page for each declared flight type are in `developer docs/reference information/`. That folder is git-ignored because the pages contain the user's name and BHPA number. All boxes are plain `<input type="text" maxlength="12">` inside `form#entryForm`, and the site's script does no special handling of them. Values are decimal degrees with a minus sign for S/W (e.g. `-2.47243`).
+
+| Flight type | Rows (box names are `<prefix>LatDdd` / `<prefix>LonDdd`) |
+|---|---|
+| Declared Goal | Start `st`, Finish `fn` |
+| Declared Out and Return | Start/Finish `st`, Turnpoint 1 `tp1` |
+| Declared FAI Triangle | Start/Finish `st`, Turnpoint 1 `tp1`, Turnpoint 2 `tp2` |
+| Declared Turnpoint | Start `st`, Turnpoint 1–3 `tp1`–`tp3`, Finish `fn` |
+
+The user mostly claims flights on a **phone**.
+
 ## Running locally
 
 No build. Serve `public/` over HTTP (service workers need http/https, not `file://`), e.g.:
@@ -66,13 +79,14 @@ npx serve public                  # any static server works
 
 ## Deploying
 
-Firebase Hosting, project `igc-to-xctsk-converter`:
+Firebase Hosting, project `igc-to-xctsk-converter`. The GitHub repo is https://github.com/yorkirich/IGC2XCTSK (private).
 
-```
-firebase deploy --only hosting
-```
+- **Push to `main` → deploys to the live site** (`.github/workflows/firebase-hosting-merge.yml`).
+- **Pull request → temporary preview site**, with its link posted on the PR (`firebase-hosting-pull-request.yml`).
+- These use the repo secret `FIREBASE_SERVICE_ACCOUNT_IGC_TO_XCTSK_CONVERTER`, created by `firebase init hosting:github`.
+- A manual `firebase deploy --only hosting` still works, but isn't normally needed.
 
-Deploying is outward-facing — confirm with the user before running it.
+Pushing to `main` is therefore a production deploy. Confirm with the user before pushing, and use a PR when a change should be tried on a phone first. Bump `cacheName` in `sw.js` in every release that changes `public/`.
 
 ## Conventions
 

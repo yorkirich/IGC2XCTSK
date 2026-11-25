@@ -68,5 +68,8 @@ node_modules/
 # dataconnect generated files
 .dataconnect
 
+# Local reference material (saved XC League pages contain personal details)
+developer docs/
+
 # Claude Code local settings
 .claude/settings.local.json
