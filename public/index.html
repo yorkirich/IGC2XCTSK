@@ -102,6 +102,17 @@
             font-size: 0.9rem;
             margin: 0.5rem 0;
         }
+        .verdict { padding: 10px 12px; border-radius: 6px; font-weight: bold; margin-bottom: 8px; }
+        .verdict.ok { background: #e6f6ec; color: #1e7b45; border: 1px solid var(--ok); }
+        .verdict.fail { background: #fdecea; color: #a93226; border: 1px solid #e6a59d; }
+        .verdict.none { background: #eef2f5; color: var(--muted); border: 1px solid #d5dde4; }
+        .tp { display: flex; justify-content: space-between; gap: 8px; padding: 6px 2px; border-bottom: 1px solid #edf1f4; font-size: 0.92rem; }
+        .tp:last-child { border-bottom: none; }
+        .tp .name { color: var(--muted); font-weight: normal; }
+        .tp .st { text-align: right; white-space: nowrap; }
+        .tp .reached { color: #1e7b45; }
+        .tp .missed { color: #a93226; font-weight: bold; }
+        .tp .unchecked { color: var(--muted); }
         .msg { padding: 10px; border-radius: 6px; background: #fdecea; margin-top: 1rem; }
 
         details { margin-top: 1rem; border-top: 1px solid #e3e9ee; padding-top: 0.75rem; }
@@ -141,6 +152,11 @@
         <div id="message" class="msg hidden"></div>
 
         <div id="results" class="hidden">
+
+            <h2>Task check</h2>
+            <div id="taskResult" class="verdict"></div>
+            <div id="taskPoints"></div>
+            <p class="hint">Each declared point must have a track point within 400 m, in the declared order. Times are UTC, from the IGC file.</p>
 
             <h2>XC League coordinates</h2>
             <p class="hint">Pick the flight type you are claiming, then tap each value and paste it into the matching box on the XC League <b>Positions</b> page.</p>
@@ -183,11 +199,26 @@
         // Flymaster adds 26 digits of cylinder/time data between the coordinates and the text.
         const C_RECORD = /^C(\d{2})(\d{5})([NS])(\d{3})(\d{5})([EW])(.*)$/;
 
+        // B record (track fix): B HHMMSS DDMMmmm N|S DDDMMmmm E|W ...
+        const B_RECORD = /^B(\d{2})(\d{2})(\d{2})(\d{2})(\d{5})([NS])(\d{3})(\d{5})([EW])/;
+
         function parseIgc(text) {
             const records = [];
             const points = [];
+            const fixes = [];
             text.split(/\r?\n/).forEach(raw => {
                 const line = raw.trim();
+                if (line.startsWith('B')) {
+                    const b = B_RECORD.exec(line);
+                    if (!b) return;
+                    let lat = parseInt(b[4], 10) + parseInt(b[5], 10) / 1000 / 60;
+                    let lon = parseInt(b[7], 10) + parseInt(b[8], 10) / 1000 / 60;
+                    if (lat === 0 && lon === 0) return;
+                    if (b[6] === 'S') lat = -lat;
+                    if (b[9] === 'W') lon = -lon;
+                    fixes.push({ time: `${b[1]}:${b[2]}:${b[3]}`, lat, lon });
+                    return;
+                }
                 if (!line.startsWith('C')) return;
                 records.push(line);
 
@@ -207,7 +238,40 @@
 
                 points.push({ label, lat: Number(lat.toFixed(5)), lon: Number(lon.toFixed(5)) });
             });
-            return { records, points };
+            return { records, points, fixes };
+        }
+
+        /* ---------- Task achievement check ---------- */
+
+        const TP_RADIUS = 400; // metres
+
+        // Each declared point must have a track fix within TP_RADIUS, in declared order.
+        // Takes the earliest qualifying fix for each point, then searches on from there
+        // (earliest-first can never miss a valid sequence that exists later).
+        function checkTask(points, fixes) {
+            let from = 0;
+            return points.map(p => {
+                if (from < 0) return { status: 'unchecked' };
+                let closest = Infinity;
+                for (let k = from; k < fixes.length; k++) {
+                    const d = distanceMetres(p, fixes[k]);
+                    if (d <= TP_RADIUS) {
+                        from = k;
+                        return { status: 'reached', time: fixes[k].time };
+                    }
+                    if (d < closest) closest = d;
+                }
+                from = -1;
+                return { status: 'missed', closest };
+            });
+        }
+
+        function roleLabel(i, n) {
+            return i === 0 ? 'Start' : i === n - 1 ? 'Finish' : `Turnpoint ${i}`;
+        }
+
+        function fmtDistance(m) {
+            return m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(1)} km`;
         }
 
         function fmt(n) { return n.toFixed(5); }
@@ -399,6 +463,55 @@
             if (await copyText(text)) this.textContent = 'Copied ✓ Now run XC Fill on the Positions page';
         });
 
+        function renderTaskCheck(points, fixes) {
+            const verdict = document.getElementById('taskResult');
+            const list = document.getElementById('taskPoints');
+            list.innerHTML = '';
+
+            if (fixes.length === 0) {
+                verdict.className = 'verdict none';
+                verdict.textContent = 'No track points (B records) in this file, so the task can’t be checked.';
+                return;
+            }
+
+            const results = checkTask(points, fixes);
+            const missedAt = results.findIndex(r => r.status === 'missed');
+            if (missedAt < 0) {
+                verdict.className = 'verdict ok';
+                verdict.textContent = '✓ Task achieved: every point reached in order';
+            } else {
+                verdict.className = 'verdict fail';
+                verdict.textContent = `✗ Task not achieved: ${roleLabel(missedAt, points.length)} not reached`;
+            }
+
+            results.forEach((r, i) => {
+                const row = document.createElement('div');
+                row.className = 'tp';
+                const left = document.createElement('div');
+                const strong = document.createElement('b');
+                strong.textContent = roleLabel(i, points.length);
+                left.appendChild(strong);
+                const name = waypointName(points[i], i, points.length);
+                if (name !== roleLabel(i, points.length) && name !== 'Start' && name !== 'Finish' && !/^TP\d+$/.test(name)) {
+                    const span = document.createElement('span');
+                    span.className = 'name';
+                    span.textContent = ' ' + name;
+                    left.appendChild(span);
+                }
+                const right = document.createElement('div');
+                right.className = 'st';
+                const s = document.createElement('span');
+                s.className = r.status;
+                s.textContent =
+                    r.status === 'reached' ? `✓ ${r.time}` :
+                    r.status === 'missed' ? (isFinite(r.closest) ? `✗ closest ${fmtDistance(r.closest)}` : '✗ no track after previous point') :
+                    'not checked';
+                right.appendChild(s);
+                row.append(left, right);
+                list.appendChild(row);
+            });
+        }
+
         function showMessage(text) {
             const m = document.getElementById('message');
             m.textContent = text;
@@ -416,7 +529,7 @@
             const file = this.files[0];
             const reader = new FileReader();
             reader.onload = event => {
-                const { records, points } = parseIgc(event.target.result);
+                const { records, points, fixes } = parseIgc(event.target.result);
                 output.textContent =
                     'Extracted C Records:\n' + records.join('\n') + '\n\n' +
                     'Coordinates of Waypoints:\n' + points.map(p => `${fmt(p.lat)}, ${fmt(p.lon)}`).join('\n') + '\n';
@@ -432,6 +545,7 @@
                 state.type = state.detected;
 
                 document.getElementById('results').classList.remove('hidden');
+                renderTaskCheck(points, fixes);
                 render();
             };
             reader.readAsText(file);

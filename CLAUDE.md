@@ -48,6 +48,8 @@ developer docs/      # Local reference material, git-ignored (see XC League form
    - lat/lon are numbers.
    - `waypointName` strips `START`/`TURN`/`FINISH`(`AREA`) prefixes. If nothing useful is left (blank or `?`), it falls back to Start / TP*n* / Finish.
 
+6. **Task check:** `parseIgc` also collects B-record track fixes. `checkTask` checks each declared point in order: for each one it finds the earliest fix within `TP_RADIUS` (400 m, haversine), then searches on from that fix for the next point. The result shows achieved / not achieved, the UTC time each point was reached, and, for the first missed point, the track's closest approach after the previous point. Later points show "not checked". Fix validity (A/V) is ignored. This is the user's own rule; there's no check against official XC League scoring.
+
 State is held in the `state` object (`points`, `fileName`, `type`, `detected`).
 
 **Testing:** scripts in the session scratchpad ran `parseIgc`/`detectType` over all the sample IGCs and drove the page and bookmarklet in headless Edge (playwright-core) against the saved Positions pages. To repeat this, set it up again in a scratchpad. Don't add Node tooling to the repo.
