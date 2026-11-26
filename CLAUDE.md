@@ -89,7 +89,7 @@ npx serve public                  # any static server works
 
 ## Deploying
 
-Firebase Hosting, project `igc-to-xctsk-converter`. The GitHub repo is https://github.com/yorkirich/IGC2XCTSK (private).
+Firebase Hosting, project `igc-to-xctsk-converter`. The GitHub repo is https://github.com/yorkirich/IGC2XCTSK (**public**). Commits must use the GitHub noreply address `88928818+yorkirich@users.noreply.github.com`, which is set in this repo's git config. GitHub also blocks pushes that expose the user's private email.
 
 - **Push to `main` → deploys to the live site** (`.github/workflows/firebase-hosting-merge.yml`).
 - **Pull request → temporary preview site**, with its link posted on the PR (`firebase-hosting-pull-request.yml`).
