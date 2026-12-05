@@ -103,3 +103,15 @@ Pushing to `main` is therefore a production deploy. Confirm with the user before
 - Keep it dependency-free and single-file unless there's a good reason to split.
 - Test changes against several of the sample IGC files (each logger formats C records differently), and check the resulting `.xctsk` loads in XCTrack.
 - The coordinate display is the main feature (used for XC League claims). Don't change its format without asking.
+
+## Backlog
+
+1. **Compulsory update (minimum version), as in PG Plan-Alize.** Plan to copy: `docs/plans/min-version.md` in the sibling `xc-plan-alize-code` repo (originally from the BPRA performance-management app, `src/pwa.js` / `src/core/pwa.js`). In outline:
+   - Keep a minimum version set by hand and publish it in a `version.json` that is never cached.
+   - Check it at start, every 15 min and when the app comes back to the foreground.
+   - Below the minimum, show a full-screen update bar with no Later. Offline or a failed check: carry on as normal.
+   - Add an ordinary "new version" bar with Later at the same time.
+   - Differences here:
+     - There is no version number yet: add one (e.g. `APP_VERSION` in `index.html`). The SW cache name is the commit SHA, so it can't be compared.
+     - There is no build step, so `version.json` is hand-edited (or stamped by the deploy workflows, like `__BUILD__`).
+     - Pages already load network-first, so online users mostly get the latest anyway. The gain is for an installed copy left open or used offline.
