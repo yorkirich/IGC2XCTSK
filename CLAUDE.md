@@ -115,3 +115,8 @@ Pushing to `main` is therefore a production deploy. Confirm with the user before
      - There is no version number yet: add one (e.g. `APP_VERSION` in `index.html`). The SW cache name is the commit SHA, so it can't be compared.
      - There is no build step, so `version.json` is hand-edited (or stamped by the deploy workflows, like `__BUILD__`).
      - Pages already load network-first, so online users mostly get the latest anyway. The gain is for an installed copy left open or used offline.
+2. **Fill the XC League Positions form automatically (idea, to explore).** Put the declared coordinates straight into the XC League claim while the user is signed in to xcleague.com in another window or tab. This was discussed before; the "XC Fill" bookmarklet is today's answer, but it needs Copy all, a paste and a bookmark (awkward on a phone). The browser stops one site's page from writing into another site's page. So the routes to look at are:
+   - a smoother bookmarklet hand-off (e.g. reading the clipboard itself);
+   - a browser extension;
+   - a page opened from this app that the user then submits.
+   The user mostly claims on a phone, so check what works there first. Nothing decided yet.
