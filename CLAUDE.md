@@ -111,6 +111,7 @@ Pushing to `main` is therefore a production deploy. Confirm with the user before
    - Check it at start, every 15 min and when the app comes back to the foreground.
    - Below the minimum, show a full-screen update bar with no Later. Offline or a failed check: carry on as normal.
    - Add an ordinary "new version" bar with Later at the same time.
+   - Optional `disabled` message in `version.json` (a remote kill switch): show a full-screen message with no buttons instead of the app.
    - Differences here:
      - There is no version number yet: add one (e.g. `APP_VERSION` in `index.html`). The SW cache name is the commit SHA, so it can't be compared.
      - There is no build step, so `version.json` is hand-edited (or stamped by the deploy workflows, like `__BUILD__`).
