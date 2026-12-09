@@ -76,6 +76,7 @@ developer docs/
 
 # Locally installed agent skills
 .agents/
+.claude/skills/
 skills-lock.json
 
 # Claude Code local settings (copied via USB, not committed)
